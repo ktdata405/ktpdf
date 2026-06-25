@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="../theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PDF-Image Placer</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0a1020;
+            --surface: #121a2c;
+            --surface-2: #0f1728;
+            --border: #243247;
+            --text: #e6edf7;
+            --muted: #9fb0c8;
+            --accent: #4f7cff;
+            --accent-strong: #2f5ff0;
+            --success-bg: #143023;
+            --success-border: #2c7f57;
+            --danger-bg: #3c1d24;
+            --danger-border: #9e3b56;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+        }
+
+        body.light-mode {
+            color-scheme: light;
+            --bg: #eef3fb;
+            --surface: #ffffff;
+            --surface-2: #f7f9fc;
+            --border: #d8e0eb;
+            --text: #0f172a;
+            --muted: #5b6b81;
+            --accent: #3f63f4;
+            --accent-strong: #2f55ea;
+            --success-bg: #e7f7ee;
+            --success-border: #7dc59c;
+            --danger-bg: #fcecef;
+            --danger-border: #e8a0b2;
+            --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            background: linear-gradient(180deg, var(--bg) 0%, #0d162b 100%);
+        }
+
+        body.light-mode {
+            background: linear-gradient(180deg, #f3f6fd 0%, #e9eff9 100%);
+        }
+
+        .page {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 24px 20px;
+            display: grid;
+            gap: 16px;
+        }
+
+        .header {
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .trial-banner {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            align-items: center;
+            justify-items: center;
+            text-align: center;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(127, 29, 29, 0.2));
+            border: 1px solid rgba(248, 113, 113, 0.55);
+            border-radius: 12px;
+            padding: 12px 14px;
+            box-shadow: 0 10px 24px rgba(127, 29, 29, 0.32);
+        }
+
+        body.light-mode .trial-banner {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(252, 165, 165, 0.24));
+            border-color: rgba(239, 68, 68, 0.32);
+            box-shadow: 0 8px 18px rgba(153, 27, 27, 0.15);
+        }
+
+        .trial-main {
+            display: grid;
+            gap: 6px;
+            min-width: 0;
+            width: 100%;
+            justify-items: center;
+        }
+
+        .trial-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .trial-pill {
+            background: #b91c1c;
+            color: #fff;
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .trial-text {
+            color: var(--text);
+            font-size: clamp(1.5rem, 4.2vw, 2.4rem);
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .trial-meta {
+            color: var(--muted);
+            font-size: 0.79rem;
+            font-weight: 500;
+        }
+
+        .trial-progress {
+            position: relative;
+            height: 6px;
+            width: 100%;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.26);
+            overflow: hidden;
+        }
+
+        body.light-mode .trial-progress {
+            background: rgba(148, 163, 184, 0.35);
+        }
+
+        .trial-progress-fill {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 0%;
+            background: linear-gradient(90deg, #f87171, #dc2626);
+            transition: width 0.35s ease;
+        }
+
+        .trial-days {
+            display: none;
+            gap: 2px;
+            justify-items: end;
+            min-width: 88px;
+            text-align: right;
+        }
+
+        .trial-days-count {
+            color: #fee2e2;
+            font-size: 1.22rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        body.light-mode .trial-days-count {
+            color: #b91c1c;
+        }
+
+        .trial-days-label {
+            color: var(--muted);
+            font-size: 0.72rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .title {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+        }
+
+        .sub {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        .card,
+        .preview-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+        }
+
+        .card {
+            padding: 16px;
+        }
+
+        .field {
+            margin-bottom: 12px;
+        }
+
+        .field.hidden-control,
+        .inline.hidden-control {
+            display: none;
+        }
+
+        .field label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .field input,
+        .field select {
+            width: 100%;
+            padding: 10px 11px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .field input:focus,
+        .field select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.2);
+        }
+
+        .inline {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .btn {
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            font-weight: 600;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .btn:hover {
+            border-color: var(--accent);
+            background: #1a2439;
+        }
+
+        body.light-mode .btn:hover {
+            background: #eff3fb;
+        }
+
+        .btn.primary {
+            border-color: transparent;
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-strong);
+        }
+
+        #change-pdf-btn.template-ok {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: #d7f4e3;
+        }
+
+        #change-pdf-btn.template-missing {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: #ffdce4;
+        }
+
+        #status {
+            margin-top: 12px;
+            min-height: 1.2em;
+            border-radius: var(--radius-md);
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            padding: 9px 10px;
+            color: var(--muted);
+            font-size: 0.84rem;
+        }
+
+        .preview-card {
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-label {
+            padding: 10px 14px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .view-chips {
+            display: flex;
+            gap: 8px;
+            padding: 12px 14px 0;
+            flex-wrap: wrap;
+        }
+
+        .chip {
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: var(--surface-2);
+            color: var(--muted);
+            padding: 7px 13px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+        }
+
+        .chip:hover {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        .chip.active {
+            border-color: transparent;
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .chip.hidden {
+            display: none;
+        }
+
+        .preview-split {
+            padding: 14px;
+        }
+
+        .preview-pane {
+            position: relative;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            background: var(--surface-2);
+        }
+
+        .preview-pane.hidden {
+            display: none;
+        }
+
+        .preview-pane-label {
+            padding: 9px 11px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .canvas-stage {
+            position: relative;
+            line-height: 0;
+            min-height: 460px;
+            padding: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            background: #f8fafc;
+        }
+
+        body.dark-mode .canvas-stage {
+            background: #1a2337;
+        }
+
+        #template-canvas {
+            max-width: 100%;
+            display: block;
+            background: #fff;
+            border-radius: 8px;
+        }
+
+        #box-overlay {
+            position: absolute;
+            border: 2px dashed #2dd4bf;
+            background: rgba(45, 212, 191, 0.18);
+            cursor: move;
+            display: none;
+            min-width: 30px;
+            min-height: 30px;
+        }
+
+        #box-overlay .resize-handle {
+            position: absolute;
+            right: -7px;
+            bottom: -7px;
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            background: #2dd4bf;
+            border: 1px solid #0f172a;
+            cursor: nwse-resize;
+        }
+
+        .preview-frame {
+            width: 100%;
+            height: 640px;
+            border: none;
+            display: block;
+            background: #fff;
+        }
+
+        .preview-placeholder {
+            height: 640px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.9rem;
+            background: linear-gradient(180deg, transparent, rgba(148, 163, 184, 0.08));
+        }
+
+        .preview-loader {
+            position: absolute;
+            inset: 33px 0 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 15, 30, 0.58);
+            z-index: 3;
+        }
+
+        .preview-loader-content {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+            color: #dbe6ff;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .spinner {
+            width: 26px;
+            height: 26px;
+            border: 3px solid rgba(219, 230, 255, 0.3);
+            border-top-color: #7ba0ff;
+            border-radius: 999px;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .btn:focus-visible,
+        .chip:focus-visible,
+        .field input:focus-visible,
+        .field select:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
+        }
+
+        @media (max-width: 900px) {
+            .page {
+                padding: 16px 12px;
+            }
+
+            .trial-banner {
+                grid-template-columns: 1fr;
+            }
+
+            .trial-days {
+                justify-items: start;
+                text-align: left;
+                min-width: 0;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .preview-frame,
+            .preview-placeholder {
+                height: 460px;
+            }
+        }
+    </style>
+</head>
+<body class="dark-mode">
+<div class="page">
+    <div id="trial-banner" class="trial-banner">
+        <div class="trial-main">
+            <div class="trial-row">
+                <span class="trial-pill">7-Day Trial</span>
+                <span id="trial-text" class="trial-text">Checking trial time...</span>
+            </div>
+            <div id="trial-meta" class="trial-meta">Countdown uses server time.</div>
+            <div class="trial-progress">
+                <span id="trial-progress-fill" class="trial-progress-fill"></span>
+            </div>
+        </div>
+        <div class="trial-days">
+            <span id="trial-days-count" class="trial-days-count">--</span>
+            <span class="trial-days-label">Days Left</span>
+        </div>
+    </div>
+
+    <div class="header">
+        <div>
+            <h1 class="title">PDF-Image Placer</h1>
+        </div>
+    </div>
+
+    <div class="grid">
+        <!-- ── Controls ── -->
+        <section class="card">
+            <!-- Hidden input for template PDF -->
+            <input id="pdf-file-hidden" type="file" accept="application/pdf" style="display:none">
+
+            <div class="field">
+                <label for="image-file">Image File</label>
+                <input id="image-file" type="file" accept="image/png,image/jpeg">
+            </div>
+            <div class="inline hidden-control">
+                <div class="field">
+                    <label for="page-number">Page</label>
+                    <input id="page-number" type="number" min="1" value="1">
+                </div>
+                <div class="field">
+                    <label for="fit-mode">Fit mode</label>
+                    <select id="fit-mode">
+                        <option value="contain" selected>contain</option>
+                        <option value="cover">cover</option>
+                        <option value="fill">fill</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field hidden-control">
+                <label for="anchor-point">Anchor (9-point)</label>
+                <select id="anchor-point">
+                    <option value="top-left">top-left</option>
+                    <option value="top-center">top-center</option>
+                    <option value="top-right">top-right</option>
+                    <option value="center-left">center-left</option>
+                    <option value="center" selected>center</option>
+                    <option value="center-right">center-right</option>
+                    <option value="bottom-left">bottom-left</option>
+                    <option value="bottom-center">bottom-center</option>
+                    <option value="bottom-right">bottom-right</option>
+                </select>
+            </div>
+
+            <div class="inline hidden-control">
+                <div class="field">
+                    <label for="box-x">Box X (mm)</label>
+                    <input id="box-x" type="number" min="0" step="0.1" value="41.0">
+                </div>
+                <div class="field">
+                    <label for="box-y">Box Y (mm from top)</label>
+                    <input id="box-y" type="number" min="0" step="0.1" value="169.5">
+                </div>
+            </div>
+            <div class="inline hidden-control">
+                <div class="field">
+                    <label for="box-w">Box Width (mm)</label>
+                    <input id="box-w" type="number" min="5" step="0.1" value="313.5">
+                </div>
+                <div class="field">
+                    <label for="box-h">Box Height (mm)</label>
+                    <input id="box-h" type="number" min="5" step="0.1" value="247.9">
+                </div>
+            </div>
+            <div class="inline hidden-control">
+                <div class="field">
+                    <label for="image-scale-w">Image Width %</label>
+                    <input id="image-scale-w" type="number" min="10" max="300" step="1" value="100">
+                </div>
+                <div class="field">
+                    <label for="image-scale-h">Image Height %</label>
+                    <input id="image-scale-h" type="number" min="10" max="300" step="1" value="100">
+                </div>
+            </div>
+
+            <div class="actions">
+                <button id="generate-btn" class="btn primary">Download PDF</button>
+                <button id="change-pdf-btn" class="btn" title="Upload a new template PDF (saved for all future visits)">Set PDF Template</button>
+            </div>
+            <div id="status"></div>
+        </section>
+
+        <!-- ── Side-by-side previews ── -->
+        <div class="preview-card">
+            <div class="preview-label">Preview (Template vs Updated)</div>
+            <div class="view-chips">
+                <button id="chip-preview" class="chip active" type="button">View Preview</button>
+                <button id="chip-template" class="chip" type="button">View Template</button>
+                <button id="chip-edit-template" class="chip hidden" type="button">Edit Template</button>
+            </div>
+            <div class="preview-split">
+                <div class="preview-pane hidden" id="template-pane">
+                    <div class="preview-pane-label">Template Page</div>
+                    <div id="template-loader" class="preview-loader">
+                        <div class="preview-loader-content">
+                            <div class="spinner"></div>
+                            <span>Rendering template...</span>
+                        </div>
+                    </div>
+                    <div class="canvas-stage" id="canvas-stage">
+                        <canvas id="template-canvas"></canvas>
+                        <div id="box-overlay">
+                            <span class="resize-handle"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-pane" id="preview-pane">
+                    <div class="preview-pane-label">Updated Page</div>
+                    <div id="preview-loader" class="preview-loader">
+                        <div class="preview-loader-content">
+                            <div class="spinner"></div>
+                            <span>Rendering preview...</span>
+                        </div>
+                    </div>
+                    <div id="updated-placeholder" class="preview-placeholder">
+                        <span>Upload an image to see updated preview</span>
+                    </div>
+                    <iframe id="pdf-preview-frame" class="preview-frame" style="display:none" title="Updated PDF Preview"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="pdf/pdfbox.js"></script>
+</body>
+</html>
