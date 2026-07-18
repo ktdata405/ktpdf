@@ -8,9 +8,7 @@ const IDB_STORE = 'template';
 const IDB_KEY = 'base-pdf';
 const TEMPLATE_PDF_ASSET = './assets/template.pdf';
 const TEMPLATE_CONFIG_ASSET = './pdf/template-config.json';
-const TRIAL_DAYS = 7;
-const TRIAL_START_DAY_KEY = 'trial-start-day-utc';
-const DAY_MS = 24 * 60 * 60 * 1000;
+const VALID_LICENSE_KEY = '723627';
 const DEFAULT_TEMPLATE_CONFIG = {
     pageNumber: 1,
     boxX: 41.0,
@@ -34,10 +32,6 @@ const els = {
     anchorPoint: document.getElementById('anchor-point'),
     generateBtn: document.getElementById('generate-btn'),
     status: document.getElementById('status'),
-    trialText: document.getElementById('trial-text'),
-    trialMeta: document.getElementById('trial-meta'),
-    trialDaysCount: document.getElementById('trial-days-count'),
-    trialProgressFill: document.getElementById('trial-progress-fill'),
     chipPreview: document.getElementById('chip-preview'),
     chipTemplate: document.getElementById('chip-template'),
     chipEditTemplate: document.getElementById('chip-edit-template'),
@@ -49,7 +43,11 @@ const els = {
     templateCanvas: document.getElementById('template-canvas'),
     overlay: document.getElementById('box-overlay'),
     previewFrame: document.getElementById('pdf-preview-frame'),
-    updatedPlaceholder: document.getElementById('updated-placeholder')
+    updatedPlaceholder: document.getElementById('updated-placeholder'),
+    licenseModal: document.getElementById('license-modal'),
+    licenseInput: document.getElementById('license-input'),
+    verifyLicenseBtn: document.getElementById('verify-license-btn'),
+    licenseMessage: document.getElementById('license-message')
 };
 
 const state = {
@@ -63,7 +61,8 @@ const state = {
     dragMode: null,
     dragStart: null,
     overlayStart: null,
-    activeView: 'preview'
+    activeView: 'preview',
+    isLicenseVerified: false
 };
 
 function openDb() {
@@ -116,76 +115,49 @@ function setStatus(message, isError = false) {
     els.status.style.color = isError ? '#f87171' : '';
 }
 
-function getUtcDayMs(date) {
-    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+function setLicenseMessage(message, isError = true) {
+    if (!els.licenseMessage) return;
+    els.licenseMessage.textContent = message;
+    els.licenseMessage.style.color = isError ? '#f87171' : '#34d399';
 }
 
-async function getServerNow() {
-    const endpoint = window.location.href;
-    try {
-        const head = await fetch(endpoint, { method: 'HEAD', cache: 'no-store' });
-        const dateHeader = head.headers.get('date');
-        if (dateHeader) {
-            const parsed = new Date(dateHeader);
-            if (!Number.isNaN(parsed.getTime())) return parsed;
-        }
-    } catch (_) {
-        // Fallback handled below.
-    }
-
-    try {
-        const getResp = await fetch(endpoint, { cache: 'no-store' });
-        const dateHeader = getResp.headers.get('date');
-        if (dateHeader) {
-            const parsed = new Date(dateHeader);
-            if (!Number.isNaN(parsed.getTime())) return parsed;
-        }
-    } catch (_) {
-        // Final fallback to local time.
-    }
-
-    return new Date();
+function setLicenseLock(isLocked) {
+    document.body.classList.toggle('license-locked', isLocked);
+    els.licenseModal?.classList.toggle('open', isLocked);
 }
 
-function getOrCreateTrialStartDay(todayUtcMs) {
-    // Trial restarts from today's server date.
-    localStorage.setItem(TRIAL_START_DAY_KEY, String(todayUtcMs));
-    return todayUtcMs;
-}
-
-function renderTrialBanner(daysLeft) {
-    if (!els.trialText) return;
-    els.trialText.textContent = `Days left: ${daysLeft}`;
-
-    if (els.trialDaysCount) {
-        els.trialDaysCount.textContent = String(daysLeft);
-    }
-
-    if (els.trialMeta) {
-        els.trialMeta.textContent = '';
-    }
-
-    const labelEl = document.querySelector('.trial-days-label');
-    if (labelEl) {
-        labelEl.textContent = 'Days left';
-    }
-
-    if (els.trialProgressFill) {
-        const denominator = Math.max(1, TRIAL_DAYS - 1);
-        const usedRatio = (denominator - Math.min(denominator, daysLeft)) / denominator;
-        const progress = Math.max(0, Math.min(100, usedRatio * 100));
-        els.trialProgressFill.style.width = `${progress}%`;
+function sanitizeLicenseInput() {
+    if (!els.licenseInput) return;
+    const sanitized = els.licenseInput.value.replace(/\D/g, '');
+    if (sanitized !== els.licenseInput.value) {
+        els.licenseInput.value = sanitized;
     }
 }
 
-async function initTrialBanner() {
-    const serverNow = await getServerNow();
-    const todayUtcMs = getUtcDayMs(serverNow);
-    const trialStartUtcMs = getOrCreateTrialStartDay(todayUtcMs);
-    const elapsedDays = Math.max(0, Math.floor((todayUtcMs - trialStartUtcMs) / DAY_MS));
-    // Today counts as Day 1 in the 7-day trial, so initial display is 6 days to go.
-    const daysLeft = Math.max(0, (TRIAL_DAYS - 1) - elapsedDays);
-    renderTrialBanner(daysLeft);
+function verifyLicenseKey() {
+    if (!els.licenseInput) return;
+
+    sanitizeLicenseInput();
+    const enteredKey = els.licenseInput.value.trim();
+    if (!enteredKey) {
+        setLicenseMessage('Please enter your license key.');
+        return;
+    }
+
+    if (enteredKey.length !== VALID_LICENSE_KEY.length) {
+        setLicenseMessage('License key must be 6 digits.');
+        return;
+    }
+
+    if (enteredKey !== VALID_LICENSE_KEY) {
+        setLicenseMessage('Invalid license key. Please try again.');
+        return;
+    }
+
+    state.isLicenseVerified = true;
+    setLicenseMessage('License verified.', false);
+    setLicenseLock(false);
+    setStatus('License verified. You can now use the tool.');
 }
 
 function setTemplateButtonState(hasTemplate) {
@@ -756,12 +728,22 @@ function bindEvents() {
             renderTemplateCanvas();
         }
     });
+
+    els.licenseInput?.addEventListener('input', sanitizeLicenseInput);
+    els.licenseInput?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            verifyLicenseKey();
+        }
+    });
+    els.verifyLicenseBtn?.addEventListener('click', verifyLicenseKey);
 }
 
 applySavedTheme();
+setLicenseLock(true);
 bindEvents();
 setTemplateButtonState(false);
 updateEditTemplateChipVisibility();
 setActiveView('preview');
-initTrialBanner();
 initTemplatePdf();
+els.licenseInput?.focus();

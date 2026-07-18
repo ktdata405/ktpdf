@@ -72,116 +72,6 @@
             border-bottom: 1px solid var(--border);
         }
 
-        .trial-banner {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 12px;
-            align-items: center;
-            justify-items: center;
-            text-align: center;
-            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(127, 29, 29, 0.2));
-            border: 1px solid rgba(248, 113, 113, 0.55);
-            border-radius: 12px;
-            padding: 12px 14px;
-            box-shadow: 0 10px 24px rgba(127, 29, 29, 0.32);
-        }
-
-        body.light-mode .trial-banner {
-            background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(252, 165, 165, 0.24));
-            border-color: rgba(239, 68, 68, 0.32);
-            box-shadow: 0 8px 18px rgba(153, 27, 27, 0.15);
-        }
-
-        .trial-main {
-            display: grid;
-            gap: 6px;
-            min-width: 0;
-            width: 100%;
-            justify-items: center;
-        }
-
-        .trial-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .trial-pill {
-            background: #b91c1c;
-            color: #fff;
-            border-radius: 999px;
-            padding: 3px 10px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-        }
-
-        .trial-text {
-            color: var(--text);
-            font-size: clamp(1.5rem, 4.2vw, 2.4rem);
-            font-weight: 800;
-            line-height: 1.1;
-        }
-
-        .trial-meta {
-            color: var(--muted);
-            font-size: 0.79rem;
-            font-weight: 500;
-        }
-
-        .trial-progress {
-            position: relative;
-            height: 6px;
-            width: 100%;
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.26);
-            overflow: hidden;
-        }
-
-        body.light-mode .trial-progress {
-            background: rgba(148, 163, 184, 0.35);
-        }
-
-        .trial-progress-fill {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            width: 0%;
-            background: linear-gradient(90deg, #f87171, #dc2626);
-            transition: width 0.35s ease;
-        }
-
-        .trial-days {
-            display: none;
-            gap: 2px;
-            justify-items: end;
-            min-width: 88px;
-            text-align: right;
-        }
-
-        .trial-days-count {
-            color: #fee2e2;
-            font-size: 1.22rem;
-            font-weight: 800;
-            line-height: 1;
-        }
-
-        body.light-mode .trial-days-count {
-            color: #b91c1c;
-        }
-
-        .trial-days-label {
-            color: var(--muted);
-            font-size: 0.72rem;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-            font-weight: 700;
-        }
-
         .title {
             margin: 0;
             font-size: 1.35rem;
@@ -497,19 +387,80 @@
             outline-offset: 1px;
         }
 
+        body.license-locked {
+            overflow: hidden;
+        }
+
+        body.license-locked .page {
+            pointer-events: none;
+            user-select: none;
+            filter: blur(1px);
+        }
+
+        .license-modal {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 16, 32, 0.7);
+            z-index: 9999;
+            padding: 20px;
+        }
+
+        .license-modal.open {
+            display: flex;
+        }
+
+        .license-dialog {
+            width: min(420px, 100%);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+            padding: 18px;
+            display: grid;
+            gap: 12px;
+        }
+
+        .license-title {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .license-help {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.86rem;
+        }
+
+        .license-input {
+            width: 100%;
+            padding: 11px 12px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 1rem;
+            letter-spacing: 0.04em;
+        }
+
+        .license-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.2);
+            outline: none;
+        }
+
+        .license-message {
+            min-height: 1.2em;
+            color: #f87171;
+            font-size: 0.84rem;
+        }
+
         @media (max-width: 900px) {
             .page {
                 padding: 16px 12px;
-            }
-
-            .trial-banner {
-                grid-template-columns: 1fr;
-            }
-
-            .trial-days {
-                justify-items: start;
-                text-align: left;
-                min-width: 0;
             }
 
             .grid {
@@ -524,23 +475,27 @@
     </style>
 </head>
 <body class="dark-mode">
-<div class="page">
-    <div id="trial-banner" class="trial-banner">
-        <div class="trial-main">
-            <div class="trial-row">
-                <span class="trial-pill">7-Day Trial</span>
-                <span id="trial-text" class="trial-text">Checking trial time...</span>
-            </div>
-            <div id="trial-meta" class="trial-meta">Countdown uses server time.</div>
-            <div class="trial-progress">
-                <span id="trial-progress-fill" class="trial-progress-fill"></span>
-            </div>
-        </div>
-        <div class="trial-days">
-            <span id="trial-days-count" class="trial-days-count">--</span>
-            <span class="trial-days-label">Days Left</span>
-        </div>
+<div id="license-modal" class="license-modal open" role="dialog" aria-modal="true" aria-labelledby="license-title">
+    <div class="license-dialog">
+        <h2 id="license-title" class="license-title">Enter License Key</h2>
+        <p class="license-help">Enter your license key to continue.</p>
+        <input
+            id="license-input"
+            class="license-input"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="6"
+            enterkeyhint="done"
+            autocomplete="one-time-code"
+            placeholder="Enter key"
+            aria-label="License key"
+        >
+        <button id="verify-license-btn" class="btn primary" type="button">Verify</button>
+        <div id="license-message" class="license-message"></div>
     </div>
+</div>
+<div class="page">
 
     <div class="header">
         <div>
